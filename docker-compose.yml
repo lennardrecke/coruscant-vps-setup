@@ -1,0 +1,74 @@
+version: "3.9"
+
+services:
+  traefik:
+    image: traefik:v3.0
+    container_name: traefik
+    command:
+      - --api.dashboard=true
+      - --providers.docker=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.addrress=:443
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.le.acme.email=${EMAIL}
+      - --certificatesresolvers.le.acme.storage/letsencrypt/acme.json
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./traefik:/letsencrypt
+      - var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  minecraft:
+    image: itzg/minecraft-server
+    container_name: mc_modded
+    ports:
+      - "25565:25565"
+    environment:
+      EULE: "TRUE"
+      TYPE: "AUTO_CURSEFORGE"
+      CF_SERVER_MOD: "${CF_SERVER_MOD}"
+      MEMORY: "${MC_MEMORY}"
+      JVM_OPTS: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+AlwaysPreTouch"
+    volumes:
+      - ./minecraft:/data
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    volumes:
+      - ollama:/root/.ollama
+    labels:
+      - "traefik.http.routers.llm.rule=Host(`llm.${DOMAIN}`)"
+      - "traefik.http.routers.llm.entrypoints=websecure"
+      - "traefik.http.routers.llm.tls.certresolver=le"
+    restart: unless-stopped
+
+  openclaw:
+    image: openclaw/server:latest
+    container_name: openclaw
+    labels:
+      - "traefik.http.routers.claw.rule=Host(`claw.${DOMAIN}`)"
+      - "traefik.http.routers.claw.entrypoints=websecure"
+      - "traefik.http.routers.claw.tls.certresolver=le"
+    restart: unless-stopped
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    ports:
+      - "9443:9443"
+    labels:
+      - "traefik.http.routers.portainer.rule=Host(`portainer.${DOMAIN}`)"
+      - "traefik.http.routers.portainer.entrypoints=websecure"
+      - "traefik.http.routers.portainer.tls.certresolver=le"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    restart: unless-stopped
+
+volumes:
+  ollama:
+  portainer_data:

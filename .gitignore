@@ -1,0 +1,6 @@
+mc-data/
+minecraft/worlds/
+ollama/
+traefik/acme.json
+.env
+portainer_data/
